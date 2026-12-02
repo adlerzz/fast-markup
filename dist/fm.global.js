@@ -13,6 +13,15 @@
     function splitAs(text, template) {
         return [...(text ?? "").matchAll(template)]?.map(([, it]) => it);
     }
+    function parseAttrValue(prop, value) {
+        try {
+            return JSON.parse(value);
+        }
+        catch {
+            throw new Error(`syntax error in property "${prop}": ${value}. ` +
+                `Expected "double-quoted string", a number, true, false, null, an array or an object.`);
+        }
+    }
     function parseDescriptor(desc) {
         if (!desc) {
             throw new TypeError("empty descriptor");
@@ -51,7 +60,7 @@
         const element = document.createElement(pointer.tag);
         pointer.id && (element.id = pointer.id);
         pointer.classes?.length && (element.className = pointer.classes.join(" "));
-        pointer.props.forEach(([prop, value]) => element[prop] = JSON.parse(value));
+        pointer.props.forEach(([prop, value]) => element[prop] = parseAttrValue(prop, value));
         node.text && (element.textContent = node.text);
         node.children.forEach(child => element.appendChild(render(child)));
         return element;
@@ -93,12 +102,8 @@
             if (!place) {
                 throw new Error(`no template with id "${id}"`);
             }
-            if (isArray(input)) {
-                input.forEach(element => place.insertAdjacentElement("beforebegin", element));
-            }
-            else {
-                place.insertAdjacentElement('beforebegin', input);
-            }
+            const list = isArray(input) ? input : [input];
+            list.forEach(element => place.insertAdjacentElement("beforebegin", element));
             place.remove();
         });
     }

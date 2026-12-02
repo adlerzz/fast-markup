@@ -16,6 +16,17 @@ export function splitAs(text: string, template: RegExp): string[] {
     return [...(text ?? "").matchAll(template)]?.map(([,it]) => it);
 }
 
+export function parseAttrValue(prop: string, value: string): unknown {
+    try {
+        return JSON.parse(value);
+    } catch {
+        throw new Error(
+            `syntax error in property "${prop}": ${value}. ` +
+            `Expected "double-quoted string", a number, true, false, null, an array or an object.`
+        );
+    }
+}
+
 function parseDescriptor(desc: string): Pointer {
     if (!desc) {
         throw new TypeError("empty descriptor");
