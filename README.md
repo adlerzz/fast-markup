@@ -15,6 +15,8 @@ fm.insert(fm({ "div.card": ["Hello ", { "b": "world" }] }));
 ## Table of contents
 
 - [Install](#install)
+  - [CDN (jsDelivr)](#cdn-jsdelivr)
+  - [Dynamic import and where this library fits](#dynamic-import-and-where-this-library-fits)
 - [Descriptor syntax](#descriptor-syntax)
 - [API](#api)
   - [`fm(unit)` / `fm(selector)`](#fm)
@@ -45,9 +47,107 @@ Load the script **before** the code that uses `fm`. The bundle initializes itsel
 on load (`globalThis.fm()` is called at the end of `main.ts`), so `fm` is ready
 immediately after the script tag.
 
-To use it from another project, copy `dist/fm.global.min.js`. The package has no
-`main`/`module` field, so Node `import` is not supported out of the box — it is a
-browser global.
+### CDN (jsDelivr)
+
+The bundle is served straight from this repository — no build step needed.
+There are three ways to point at it:
+
+```html
+<!-- 1. default: the latest release -->
+<script src="https://cdn.jsdelivr.net/gh/adlerzz/fast-markup/dist/fm.global.min.js"></script>
+
+<!-- 2. explicit latest -->
+<script src="https://cdn.jsdelivr.net/gh/adlerzz/fast-markup@latest/dist/fm.global.min.js"></script>
+
+<!-- 3. a specific version -->
+<script src="https://cdn.jsdelivr.net/gh/adlerzz/fast-markup@v0.0.3/dist/fm.global.min.js"></script>
+```
+
+Which one to use:
+
+- **A specific version** — for anything you ship. The file never changes,
+  so the browser caches it for good and your code cannot break overnight
+  because of a new release.
+- **Default or `@latest`** — for quick demos, codepens and experiments.
+  These follow the newest tag, so they pick up fixes automatically, but the
+  content can change under you.
+- **A branch** — `@main` works too and is handy for trying unreleased
+  changes. Never use it in production.
+
+Unversioned and `@latest` URLs are refreshed within about 12 hours after a push.
+Versioned URLs are cached indefinitely.
+
+### Dynamic import and where this library fits
+
+The bundle has no exports. Loading it is a **side effect**: it defines
+`window.fm`. So `await import()` works, but the namespace stays empty:
+
+```js
+await import("https://cdn.jsdelivr.net/gh/adlerzz/fast-markup/dist/fm.global.min.js");
+
+const el = window.fm({ "h1": "Hello" });
+```
+
+Use `window.fm` explicitly. A bare `fm(...)` often resolves too, through the
+global object, but `window.fm` survives bundlers, minifiers and shadowing.
+
+```js
+const mod = await import(".../fm.global.min.js");
+mod.fm;      // undefined - nothing is exported
+window.fm;   // the function you want
+```
+
+#### What works well
+
+`fm` shines where you need markup **right now, in a page that is already
+running**, without a build step.
+
+| Scenario | Fit | Why |
+|---|---|---|
+| Browser console | good | paste one line, build UI on the live page |
+| Bookmarklet | excellent | a single `await import()` in a `javascript:` URL |
+| Userscript (Tampermonkey and similar) | good | no bundler, no imports, one global |
+| `<script>` on your own page | good | simplest and cache-friendly |
+| Lazy loading in a bundled app | ok | `await import()` adds `window.fm` as a side effect |
+
+#### What does not work
+
+| Scenario | Fit | Why |
+|---|---|---|
+| Node.js / server-side | no | the code uses `document`; there is no DOM |
+| `import { fm } from ...` | no | the bundle has no exports, only the global |
+| ESM-only build pipeline | no | there is no `module` entry, and jsDelivr `+esm` returns 404 |
+
+#### Bookmarklet
+
+A bookmarklet is a `javascript:` URL, so loading the library is one dynamic
+import - there is no reason to inline the bundle:
+
+```js
+javascript:(async () => {
+  await import('https://cdn.jsdelivr.net/gh/adlerzz/fast-markup/dist/fm.global.min.js');
+  fm.insert(fm({ 'div.hi': 'hi' }));
+})()
+```
+
+Keep it on a single line when you paste it into the URL field:
+
+```js
+javascript:(async()=>{await import('https://cdn.jsdelivr.net/gh/adlerzz/fast-markup/dist/fm.global.min.js');fm.insert(fm({'div.hi':'hi'}))})()
+```
+
+Dynamic import obeys the page's `Content-Security-Policy`. If `script-src` does
+not allow `cdn.jsdelivr.net`, the import is blocked - and so is any inline
+workaround. On such pages a bookmarklet is simply not the right tool.
+
+#### Console
+
+DevTools evaluates `await` at the top level, so a single line is enough:
+
+```js
+await import('https://cdn.jsdelivr.net/gh/adlerzz/fast-markup/dist/fm.global.min.js');
+fm.insert(fm({ 'div.hi': 'hi' }));
+```
 
 ## Descriptor syntax
 
